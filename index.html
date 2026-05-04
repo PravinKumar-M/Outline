@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Step-by-Step Learning System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg1:#0f172a;--bg2:#1e293b;
+  --blue:#3b82f6;--purple:#8b5cf6;--cyan:#06b6d4;--pink:#ec4899;--green:#22c55e;
+  --card-bg:rgba(255,255,255,0.05);--card-border:rgba(255,255,255,0.1);
+  --text:#f1f5f9;--muted:#94a3b8;
+  --btn-h:48px;
+}
+
+html,body{
+  min-height:100vh;width:100%;
+  font-family:'Poppins',sans-serif;
+  background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%);
+  color:var(--text);
+  overflow-x:hidden;
+}
+
+/* ── ANIMATED BG ORBS ── */
+.orb{position:fixed;border-radius:50%;filter:blur(80px);opacity:.18;pointer-events:none;z-index:0;}
+.orb1{width:500px;height:500px;background:var(--purple);top:-120px;left:-100px;animation:drift 14s ease-in-out infinite alternate;}
+.orb2{width:400px;height:400px;background:var(--blue);bottom:-100px;right:-80px;animation:drift 18s ease-in-out infinite alternate-reverse;}
+.orb3{width:300px;height:300px;background:var(--cyan);top:40%;left:60%;animation:drift 10s ease-in-out infinite alternate;}
+@keyframes drift{from{transform:translate(0,0)}to{transform:translate(40px,30px)}}
+
+/* ── LAYOUT ── */
+#app{
+  position:relative;z-index:1;
+  min-height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;
+  padding:0 16px 40px;
+}
+
+/* ── TOP BAR ── */
+.topbar{
+  width:100%;max-width:760px;
+  padding:28px 0 20px;
+  display:flex;flex-direction:column;gap:12px;
+}
+.meta-row{
+  display:flex;align-items:center;justify-content:space-between;
+}
+.brand{
+  font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;font-weight:600;
+}
+.step-label{
+  font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.05em;
+}
+.step-label span{color:var(--text);font-weight:700;}
+
+/* ── PROGRESS BAR ── */
+.bar-wrap{
+  width:100%;height:5px;
+  background:rgba(255,255,255,0.08);
+  border-radius:99px;overflow:hidden;
+}
+.bar-fill{
+  height:100%;
+  background:linear-gradient(90deg,var(--green),var(--blue),var(--purple));
+  border-radius:99px;
+  transition:width .55s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 0 10px rgba(59,130,246,.5);
+}
+
+/* ── STEP DOTS ── */
+.dots{
+  display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;
+}
+.dot{
+  width:8px;height:8px;border-radius:50%;
+  background:rgba(255,255,255,0.12);
+  border:1px solid rgba(255,255,255,0.08);
+  cursor:pointer;transition:all .3s ease;
+  margin-top: 10%;
+}
+.dot.done{background:rgba(59,130,246,.4);border-color:rgba(59,130,246,.4);}
+.dot.active{
+  background:var(--blue);border-color:var(--blue);
+  box-shadow:0 0 8px rgba(59,130,246,.8);
+  transform:scale(1.35);
+}
+.dot.fc{border-color:rgba(168,85,247,.4);}
+.dot.fc.active{background:var(--purple);border-color:var(--purple);box-shadow:0 0 8px rgba(139,92,246,.8);}
+
+/* ── SLIDE CONTAINER ── */
+#stage{
+  width:100%;max-width:760px;
+  position:relative;
+  /* height managed by tallest child */
+}
+
+/* ── SLIDE ── */
+.slide{
+  position:absolute;left:0;width:100%;
+  opacity:0;pointer-events:none;
+  transform:translateX(60px);
+  transition:opacity .45s ease,transform .45s cubic-bezier(.4,0,.2,1);
+  will-change:opacity,transform;
+  margin-top: 20%;
+}
+.slide.active{
+  opacity:1;pointer-events:all;
+  transform:translateX(0);
+  position:relative;/* takes height */
+}
+.slide.exit{
+  opacity:0;
+  transform:translateX(-60px);
+  position:absolute;
+}
+
+/* ── CARD ── */
+.card{
+  background:var(--card-bg);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--card-border);
+  border-radius:20px;
+  padding:44px 48px;
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 24px 60px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.card::before{
+  content:'';
+  position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(99,179,255,.35),transparent);
+}
+
+/* ── STEP NUMBER BADGE ── */
+.step-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(59,130,246,.12);
+  border:1px solid rgba(59,130,246,.25);
+  border-radius:99px;
+  padding:5px 14px;
+  font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--blue);margin-bottom:20px;
+}
+.badge-num{
+  background:linear-gradient(135deg,var(--blue),var(--purple));
+  color:#fff;font-weight:700;font-size:10px;
+  padding:2px 8px;border-radius:99px;
+}
+
+/* ── TITLE ── */
+.step-title{
+  font-size:clamp(22px,4vw,34px);
+  font-weight:800;line-height:1.15;
+  margin-bottom:26px;
+  background:linear-gradient(90deg,#38bdf8,#a78bfa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+
+/* ── BULLETS ── */
+.bullets{list-style:none;display:flex;flex-direction:column;gap:14px;margin-bottom:40px;}
+.bullets li{
+  display:flex;align-items:flex-start;gap:13px;
+  font-size:15px;line-height:1.65;color:#cbd5e1;font-weight:400;
+}
+.bicon{
+  flex-shrink:0;width:24px;height:24px;border-radius:7px;
+  background:linear-gradient(135deg,rgba(59,130,246,.2),rgba(139,92,246,.2));
+  border:1px solid rgba(139,92,246,.25);
+  display:flex;align-items:center;justify-content:center;
+  margin-top:1px;
+}
+.bicon svg{width:12px;height:12px;stroke:#a78bfa;fill:none;stroke-width:2.5;}
+
+/* ── BUTTONS ── */
+.btn-row{display:flex;gap:12px;align-items:center;}
+.btn{
+  height:var(--btn-h);padding:0 28px;
+  border:none;outline:none;cursor:pointer;
+  border-radius:12px;
+  font-family:'Poppins',sans-serif;
+  font-size:14px;font-weight:600;letter-spacing:.04em;
+  display:inline-flex;align-items:center;gap:8px;
+  transition:transform .2s ease,box-shadow .2s ease,opacity .2s ease;
+  user-select:none;
+}
+.btn-next{
+  background:linear-gradient(90deg,var(--blue),var(--purple));
+  color:#fff;
+  box-shadow:0 4px 18px rgba(59,130,246,.3);
+}
+.btn-next:hover{transform:scale(1.05);box-shadow:0 0 24px rgba(59,130,246,.55);}
+.btn-next:active{transform:scale(.97);}
+.btn-back{
+  background:rgba(255,255,255,.07);
+  color:var(--muted);
+  border:1px solid rgba(255,255,255,.1);
+}
+.btn-back:hover{background:rgba(255,255,255,.12);color:var(--text);transform:scale(1.04);}
+.btn-back:disabled{opacity:.3;cursor:not-allowed;transform:none;}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.5;}
+
+/* ── DECO NUMBER ── */
+.deco{
+  position:absolute;bottom:12px;right:22px;
+  font-size:90px;font-weight:800;line-height:1;
+  color:rgba(255,255,255,.03);user-select:none;pointer-events:none;
+}
+
+/* ── FLOWCHART SLIDE ── */
+.fc-card{
+  background:rgba(15,23,42,.7);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(139,92,246,.25);
+  border-radius:20px;
+  padding:40px 40px 36px;
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 0 60px rgba(139,92,246,.12),0 24px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05);
+}
+.fc-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(167,139,250,.5),transparent);
+}
+.fc-card::after{
+  content:'';position:absolute;inset:0;border-radius:20px;
+  box-shadow:inset 0 0 60px rgba(139,92,246,.05);
+  pointer-events:none;
+}
+.fc-header{text-align:center;margin-bottom:30px;}
+.fc-pre{
+  font-size:11px;letter-spacing:.28em;text-transform:uppercase;
+  color:var(--purple);font-weight:600;margin-bottom:8px;
+}
+.fc-title{
+  font-size:clamp(20px,3.5vw,30px);font-weight:800;
+  background:linear-gradient(90deg,var(--cyan),var(--purple),var(--pink));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.fc-sub{font-size:13px;color:var(--muted);margin-top:6px;}
+#mermaid-wrap{
+  width:100%;overflow-x:auto;
+  background:rgba(0,0,0,.25);border-radius:14px;
+  border:1px solid rgba(255,255,255,.06);
+  padding:20px;
+}
+#mermaid-wrap svg{max-width:100%;height:auto;display:block;margin:0 auto;}
+
+/* ── KEYBOARD HINT ── */
+.kb{
+  position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+  font-size:11px;color:rgba(148,163,184,.45);
+  display:flex;gap:8px;align-items:center;
+  pointer-events:none;z-index:10;font-family:'Poppins',sans-serif;
+}
+.kk{
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);
+  border-radius:5px;padding:1px 7px;font-size:10px;
+}
+
+/* ── RESPONSIVE ── */
+@media(max-width:600px){
+  .card,.fc-card{padding:28px 20px;}
+  .btn{padding:0 20px;font-size:13px;}
+  .dots{gap:4px;}
+}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div id="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="meta-row">
+      <div class="brand">Outline System</div>
+      <div class="step-label" id="lbl">Step <span id="cur">1</span> of 13</div>
+    </div>
+    <div class="bar-wrap"><div class="bar-fill" id="bar" style="width:7.69%"></div></div>
+    
+  </div>
+
+  <!-- SLIDES -->
+  <div id="stage"></div>
+  <div class="dots" id="dots"></div>
+</div>
+
+<div class="kb"><span class="kk">←</span> navigate <span class="kk">→</span></div>
+
+<script>
+const STEPS=[
+  {title:"Orientation & Mindset",points:["Shift from passive learning to active building","Focus on output, not just attendance","Build consistency and discipline"]},
+  {title:"Segmentation",points:["Identify Beginner, Intermediate, Advanced","Assign learning paths based on level","Avoid one-size-fits-all teaching"]},
+  {title:"Foundation Strengthening",points:["Communication","Build strong programming basics","Improve logic and debugging skills","Ensure conceptual clarity"]},
+  {title:"Core Skill Development",points:["Focus on Web, AI, Programming skills","Hands-on learning approach","Build real technical capability"]},
+  {title:"Guided Practice",points:["Work on small tasks and exercises","Reinforce learning through repetition","Engage in peer discussions"]},
+  {title:"Problem Identification",points:["Identify real-world problems","Clearly define the problem","Communicate ideas effectively"]},
+  {title:"Ideation & Innovation",points:["Brainstorm multiple solutions","Encourage creative thinking","Collaborate in teams"]},
+  {title:"Project Execution",points:["Build individual and team projects","Apply learned skills practically","Focus on real implementation"]}   ,      
+  {title:"Iteration Cycle",points:["Test and improve continuously","Learn from mistakes","Refine project quality"]},
+  {title:"Validation Check",points:["Verify if the project works","Ensure functionality and usability","Fix issues if needed"]},
+  {title:"Showcase & Feedback",points:["Present project to others","Gain feedback from peers","Improve communication skills"]},
+  {title:"Enhancement & Exposure",points:["Improve project features","Participate in hackathons/events","Build industry exposure"]},
+  {title:"Career Conversion",points:["Prepare resume and portfolio","Practice interviews","Convert skills into opportunities"]}
+];
+
+const CHECK=`<svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg>`;
+const ARR_R=`<svg viewBox="0 0 14 14"><polyline points="5,2 10,7 5,12"/></svg>`;
+const ARR_L=`<svg viewBox="0 0 14 14"><polyline points="9,2 4,7 9,12"/></svg>`;
+
+let cur=0; // 0-12 = steps, 13 = flowchart
+const TOTAL=13; // flowchart is index 13
+
+/* ── BUILD DOTS ── */
+const dotsEl=document.getElementById('dots');
+for(let i=0;i<=TOTAL;i++){
+  const d=document.createElement('div');
+  d.className='dot'+(i===TOTAL?' fc':'');
+  d.title=i<TOTAL?`Step ${i+1}`:'Flowchart';
+  d.addEventListener('click',()=>goTo(i));
+  dotsEl.appendChild(d);
+}
+
+/* ── BUILD STEP SLIDES ── */
+const stage=document.getElementById('stage');
+STEPS.forEach((s,i)=>{
+  const div=document.createElement('div');
+  div.className='slide';
+  div.dataset.i=i;
+  div.innerHTML=`
+    <div class="card">
+      <div class="step-badge"><span class="badge-num">${String(i+1).padStart(2,'0')}</span> Step ${i+1} of 13</div>
+      <div class="step-title">${s.title}</div>
+      <ul class="bullets">
+        ${s.points.map(p=>`<li><span class="bicon">${CHECK}</span>${p}</li>`).join('')}
+      </ul>
+      <div class="btn-row">
+        <button class="btn btn-back" id="back-${i}" onclick="goTo(${i-1})"${i===0?' disabled':''}>
+          ${ARR_L} Back
+        </button>
+        <button class="btn btn-next" onclick="goTo(${i+1})">
+          ${i<12?'Next '+ARR_R:'View Flowchart '+ARR_R}
+        </button>
+      </div>
+      <div class="deco">${String(i+1).padStart(2,'0')}</div>
+    </div>`;
+  stage.appendChild(div);
+});
+
+/* ── BUILD FLOWCHART SLIDE ── */
+const fcSlide=document.createElement('div');
+fcSlide.className='slide';
+fcSlide.dataset.i=TOTAL;
+fcSlide.innerHTML=`
+  <div class="fc-card">
+    <div class="fc-header">
+      <div class="fc-pre">System Overview</div>
+      <div class="fc-title">Final System Flowchart</div>
+      <div class="fc-sub">The complete development learning loop</div>
+    </div>
+    <div id="mermaid-wrap">
+      <pre class="mermaid">
+flowchart TD
+  A["🧭 Orientation"] --> B["🗂 Segmentation"]
+  B --> C["🏗 Foundation"]
+  C --> D["⚡ Core Skills"]
+  D --> E["🎯 Practice"]
+  E --> F["🔍 Problem Identification"]
+  F --> G["💡 Ideation"]
+  G --> H["🚀 Execution"]
+  H --> I["🔄 Iteration"]
+  I --> J{Working?}
+  J -->|No| D
+  J -->|Yes| K["🏆 Showcase"]
+  K --> L["📡 Enhancement"]
+  L --> M["💼 Career"]
+  M --> N["✅ Skilled Student"]
+  
+
+  style A fill:#0f1e35,stroke:#38bdf8,color:#e2eaf6
+  style B fill:#0f1e35,stroke:#38bdf8,color:#e2eaf6
+  style C fill:#0f1e35,stroke:#a78bfa,color:#e2eaf6
+  style D fill:#0f1e35,stroke:#a78bfa,color:#e2eaf6
+  style E fill:#0f1e35,stroke:#a78bfa,color:#e2eaf6
+  style F fill:#0f1e35,stroke:#06b6d4,color:#e2eaf6
+  style G fill:#0f1e35,stroke:#06b6d4,color:#e2eaf6
+  style H fill:#0f1e35,stroke:#f59e0b,color:#e2eaf6
+  style I fill:#0f1e35,stroke:#f59e0b,color:#e2eaf6
+  style J fill:#1a0f2e,stroke:#8b5cf6,color:#c4b5fd
+  style K fill:#0f1e35,stroke:#22c55e,color:#e2eaf6
+  style L fill:#0f1e35,stroke:#22c55e,color:#e2eaf6
+  style M fill:#0f1e35,stroke:#ec4899,color:#e2eaf6
+  style N fill:#0d1f14,stroke:#22c55e,color:#86efac
+      </pre>
+    </div>
+    <div class="btn-row" style="margin-top:28px;">
+      <button class="btn btn-back" onclick="goTo(12)">${ARR_L} Back</button>
+      <button class="btn btn-next" style="background:linear-gradient(90deg,#8b5cf6,#ec4899);box-shadow:0 4px 18px rgba(139,92,246,.3);" onclick="goTo(0)">
+        Restart ${ARR_R}
+      </button>
+    </div>
+  </div>`;
+stage.appendChild(fcSlide);
+
+/* ── GO TO ── */
+function goTo(idx){
+  if(idx<0||idx>TOTAL) return;
+  const prev=cur; cur=idx;
+  // slides
+  document.querySelectorAll('.slide').forEach(s=>{
+    const i=parseInt(s.dataset.i);
+    s.classList.remove('active','exit');
+    if(i===cur) s.classList.add('active');
+    else if(i===prev){ s.classList.add('exit'); setTimeout(()=>s.classList.remove('exit'),500); }
+  });
+  // dots
+  document.querySelectorAll('.dot').forEach((d,i)=>{
+    d.classList.remove('active','done');
+    if(i===cur) d.classList.add('active');
+    else if(i<cur) d.classList.add('done');
+  });
+  // label + bar
+  const isFC=cur===TOTAL;
+  document.getElementById('lbl').style.display=isFC?'none':'';
+  if(!isFC){
+    document.getElementById('cur').textContent=cur+1;
+    document.getElementById('bar').style.width=((cur)/TOTAL*100)+'%';
+  } else {
+    document.getElementById('bar').style.width='100%';
+  }
+}
+
+/* ── KEYBOARD ── */
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight') goTo(cur+1);
+  if(e.key==='ArrowLeft')  goTo(cur-1);
+});
+
+/* ── INIT MERMAID ── */
+mermaid.initialize({
+  startOnLoad:false,
+  theme:'base',
+  themeVariables:{
+    background:'#0f172a',
+    primaryColor:'#0f1e35',
+    primaryTextColor:'#e2eaf6',
+    primaryBorderColor:'#38bdf8',
+    lineColor:'#475569',
+    secondaryColor:'#1e293b',
+    tertiaryColor:'#1a0f2e',
+    edgeLabelBackground:'#0f172a',
+    fontFamily:"'Poppins',sans-serif",
+    fontSize:'13px'
+  }
+});
+setTimeout(()=>mermaid.run({querySelector:'.mermaid'}),150);
+
+/* ── BOOT ── */
+goTo(0);
+</script>
+</body>
+</html>
